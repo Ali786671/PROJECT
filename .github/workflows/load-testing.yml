@@ -1,0 +1,146 @@
+name: Baseline 100-VU & Load Testing
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  prepare-load-environment:
+    name: Prepare & Validate Target API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: pip install -r backend/requirements.txt -r load-testing/requirements.txt
+
+      - name: Validate FastAPI Startup & Health Endpoint
+        run: |
+          nohup python backend/main.py 8000 > /tmp/fastapi_prep.log 2>&1 &
+          for i in $(seq 1 25); do
+            if curl -sf http://127.0.0.1:8000/api/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/fastapi_prep.log
+          exit 1
+
+  k6-baseline-load:
+    name: k6 Baseline Load (100 VUs / 1 Min)
+    needs: prepare-load-environment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Backend Dependencies & k6
+        run: |
+          pip install -r backend/requirements.txt
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update && sudo apt-get install -y k6
+
+      - name: Start FastAPI Multi-Worker Server & Run k6 100-VU Baseline (60s)
+        run: |
+          nohup uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 2 --log-level warning > /tmp/k6_server.log 2>&1 &
+          for i in $(seq 1 25); do
+            if curl -sf http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          k6 run load-testing/k6-load-test.js --summary-export=k6-summary.json
+
+      - name: Upload k6 Summary Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-baseline-summary
+          path: k6-summary.json
+          retention-days: 30
+
+  load-suite-and-excel:
+    name: Load Benchmarks & Excel Reports (420 Cases)
+    needs: k6-baseline-load
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: pip install -r backend/requirements.txt -r load-testing/requirements.txt
+
+      - name: Download k6 Summary
+        uses: actions/download-artifact@v4
+        with:
+          name: k6-baseline-summary
+          path: /tmp/k6
+
+      - name: Run 100-VU Baseline, Stress, Spike & 420 Load Cases
+        env:
+          BASE_URL: "http://127.0.0.1:8000"
+          BASELINE_VUS: "100"
+          BASELINE_DURATION_SEC: "60"
+          K6_SUMMARY_JSON: "/tmp/k6/k6-summary.json"
+        run: |
+          nohup uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 2 --log-level warning > /tmp/load_server.log 2>&1 &
+          for i in $(seq 1 25); do
+            if curl -sf http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          python load-testing/run_load_suite.py
+
+      - name: Upload Load Testing Excel, HTML & Markdown Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-reports
+          path: load-testing/Test Results/
+          retention-days: 30
+
+  load-quality-gate:
+    name: Load Performance Quality Gate
+    needs: load-suite-and-excel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Load Test Reports
+        uses: actions/download-artifact@v4
+        with:
+          name: load-test-reports
+          path: load-reports
+
+      - name: Verify Excel Report & 400+ Cases Pass Rate
+        run: |
+          pip install openpyxl
+          python - << 'EOF'
+          import json, openpyxl
+          wb = openpyxl.load_workbook('load-reports/Excel/Load_Test_Report.xlsx')
+          print('Sheets:', wb.sheetnames)
+          assert 'SUMMARY' in wb.sheetnames and 'TEST RESULTS' in wb.sheetnames
+          data = json.loads(open('load-reports/JSON/load-results.json').read())['summary']
+          print('Load Cases:', data['passed'], '/', data['totalCases'], f"({data['passRate']}%)")
+          assert data['totalCases'] >= 400 and data['passRate'] >= 95
+          EOF
+          cat load-reports/Summary/summary.md >> "$GITHUB_STEP_SUMMARY"

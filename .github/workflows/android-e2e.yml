@@ -1,0 +1,152 @@
+name: Android Appium Mobile E2E Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+
+jobs:
+  setup-and-unit-check:
+    name: Setup & Mobile Suite Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies & Validate Mobile Test Suite
+        run: |
+          pip install -r backend/requirements.txt -r appium-automation/requirements.txt
+          python -m unittest backend/test_backend.py
+          python -c "import sys; sys.path.insert(0, 'appium-automation'); from tests.test_suites import build_appium_test_cases; cases=build_appium_test_cases(); print('Mobile test cases:', len(cases)); assert len(cases) >= 400"
+
+  android-emulator-e2e:
+    name: Android Emulator & Appium E2E (510 Tests)
+    needs: setup-and-unit-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Setup Node.js for Appium Server
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Python, Appium 2 & UiAutomator2 Driver
+        run: |
+          pip install -r backend/requirements.txt -r appium-automation/requirements.txt
+          npm install -g appium@2
+          appium driver install uiautomator2
+
+      - name: Enable KVM Acceleration for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+          fi
+
+      - name: Start Android Emulator & Run Appium E2E Suite
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            nohup python backend/main.py 8000 > /tmp/fastapi_mobile.log 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:8000/api/health; then break; fi
+              sleep 1
+            done
+            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > /tmp/appium.log 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4723/status; then break; fi
+              sleep 1
+            done
+            export BASE_URL="http://10.0.2.2:8000/"
+            export API_BASE_URL="http://127.0.0.1:8000"
+            export APPIUM_SERVER_URL="http://127.0.0.1:4723"
+            export ANDROID_VERSION="13"
+            export ANDROID_DEVICE_NAME="Pixel 6 Emulator (API 33)"
+            python appium-automation/runners/run_appium_suite.py
+
+      - name: Copy Server & Appium Logs into Test Results
+        if: always()
+        run: |
+          mkdir -p "appium-automation/Test Results/Logs"
+          cp -f /tmp/fastapi_mobile.log "appium-automation/Test Results/Logs/" || true
+          cp -f /tmp/appium.log "appium-automation/Test Results/Logs/" || true
+          adb logcat -d > "appium-automation/Test Results/Logs/android-logcat.log" 2>/dev/null || true
+
+      - name: Upload Appium Excel, HTML, Screenshot & Log Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-mobile-reports
+          path: appium-automation/Test Results/
+          retention-days: 30
+
+  validate-mobile-reports:
+    name: Validate Mobile Excel & HTML Reports
+    needs: android-emulator-e2e
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Mobile Report Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: appium-mobile-reports
+          path: mobile-reports
+
+      - name: Verify Excel & JSON Report Integrity
+        run: |
+          pip install openpyxl
+          python - << 'EOF'
+          import json, openpyxl
+          wb = openpyxl.load_workbook('mobile-reports/Excel/Automation_Test_Report.xlsx')
+          print('Sheets:', wb.sheetnames)
+          assert len(wb.sheetnames) >= 7
+          data = json.loads(open('mobile-reports/JSON/execution-results.json').read())
+          s = data['summary']
+          print('Mobile summary:', s['passed'], '/', s['total'], f"({s['passRate']}%)")
+          assert s['total'] >= 400 and s['passRate'] >= 95
+          EOF
+
+  publish-mobile-summary:
+    name: Publish Mobile QA Summary
+    needs: validate-mobile-reports
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Mobile Report Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: appium-mobile-reports
+          path: mobile-reports
+
+      - name: Write GitHub Actions Summary
+        run: |
+          cat mobile-reports/Summary/summary.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,14 @@
+{
+  "name": "agro-selenium-automation",
+  "version": "1.0.0",
+  "description": "Enterprise Node.js Selenium WebDriver E2E Automation Framework for Agro Precision Agriculture Platform",
+  "main": "tests/runSuite.js",
+  "scripts": {
+    "verify:deploy": "node tests/verifyDeployment.js",
+    "test": "node tests/runSuite.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.27.0"
+  }
+}

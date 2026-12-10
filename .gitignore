@@ -3,3 +3,8 @@ __pycache__/
 *$py.class
 .DS_Store
 Thumbs.db
+node_modules/
+selenium-automation/Test Results/
+appium-automation/Test Results/
+load-testing/Test Results/
+security-audit/scans/

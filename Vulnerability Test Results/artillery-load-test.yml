@@ -1,0 +1,44 @@
+config:
+  target: "http://127.0.0.1:8000"
+  phases:
+    - duration: 60
+      arrivalRate: 100
+      name: "Baseline Load - 100 virtual users/sec for 1 minute"
+    - duration: 20
+      arrivalRate: 200
+      name: "Stress Step 1 - 200 users"
+    - duration: 20
+      arrivalRate: 500
+      name: "Spike Step - 500 users"
+  defaults:
+    headers:
+      Content-Type: "application/json"
+
+scenarios:
+  - name: "Agro Core Read & Prediction Journey"
+    flow:
+      - get:
+          url: "/api/health"
+      - get:
+          url: "/api/crops"
+      - get:
+          url: "/api/analytics/"
+      - post:
+          url: "/api/predict"
+          json:
+            N: 85
+            P: 48
+            K: 40
+            ph: 6.4
+            temperature: 24.5
+            humidity: 82
+            rainfall: 240
+      - post:
+          url: "/api/fertilizer/calculate"
+          json:
+            crop: "rice"
+            area: 1.5
+            unit: "acre"
+            N_current: 45
+            P_current: 25
+            K_current: 20

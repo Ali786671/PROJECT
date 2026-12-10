@@ -1,0 +1,152 @@
+name: Security Review & Backend Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  sast-and-secret-scan:
+    name: SAST (Semgrep) & Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Run Semgrep Static Analysis
+        run: |
+          mkdir -p security-scans
+          pip install semgrep
+          semgrep --config auto backend/ src/ --json --output security-scans/semgrep.json || true
+
+      - name: Run Gitleaks Secret Detection
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-banner --redact --report-path security-scans/gitleaks.json || true
+
+      - name: Upload SAST Scan Outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-scan-outputs
+          path: security-scans/
+          retention-days: 30
+
+  dependency-and-trivy-scan:
+    name: Dependency Audit (Trivy & pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Run Unit Tests & pip-audit
+        run: |
+          mkdir -p dep-scans
+          pip install -r backend/requirements.txt pip-audit
+          python -m unittest backend/test_backend.py
+          python -m unittest tests/test_crop_system.py
+          pip-audit -r backend/requirements.txt -f json -o dep-scans/pip-audit.json || true
+
+      - name: Run Trivy Filesystem Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'dep-scans/trivy.json'
+          ignore-unfixed: true
+
+      - name: Upload Dependency Scan Outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dep-scan-outputs
+          path: dep-scans/
+          retention-days: 30
+
+  dast-and-api-audit:
+    name: DAST, API Security & Audit Reports (440 Cases)
+    needs: [ sast-and-secret-scan, dependency-and-trivy-scan ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Backend & Security Audit Dependencies
+        run: pip install -r backend/requirements.txt -r security-audit/requirements.txt
+
+      - name: Download Scanner Outputs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-scan-outputs"
+          merge-multiple: true
+          path: security-audit/scans
+
+      - name: Start FastAPI & Execute 440 Security/DAST/API Cases
+        env:
+          BASE_URL: "http://127.0.0.1:8000"
+          SECURITY_SCAN_DIR: "security-audit/scans"
+        run: |
+          nohup python backend/main.py 8000 > /tmp/sec_server.log 2>&1 &
+          for i in $(seq 1 25); do
+            if curl -sf http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          python security-audit/run_security_audit.py
+
+      - name: Upload Vulnerability Test Results (Excel & Audit Reports)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-reports
+          path: Vulnerability Test Results/
+          retention-days: 30
+
+  security-gate-summary:
+    name: Security Gate & Executive Summary
+    needs: dast-and-api-audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Security Audit Reports
+        uses: actions/download-artifact@v4
+        with:
+          name: security-audit-reports
+          path: audit-reports
+
+      - name: Verify Excel Deliverables & Publish Summary
+        run: |
+          pip install openpyxl
+          python - << 'EOF'
+          import openpyxl
+          wb = openpyxl.load_workbook('audit-reports/test-cases.xlsx')
+          print('Sheets:', wb.sheetnames)
+          ws = wb['Test Cases']
+          print('Total security test rows:', ws.max_row - 1)
+          assert ws.max_row - 1 >= 400
+          EOF
+          cat audit-reports/executive-summary.md >> "$GITHUB_STEP_SUMMARY"

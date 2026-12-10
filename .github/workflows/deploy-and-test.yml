@@ -1,0 +1,159 @@
+name: Deploy & Live Selenium E2E Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-unit-tests:
+    name: Build & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Backend & ML Unit Tests
+        run: |
+          python -m unittest backend/test_backend.py
+          python -m unittest tests/test_crop_system.py
+
+      - name: Validate Frontend Static Assets
+        run: |
+          test -f frontend/index.html
+          test -f frontend/login.html
+          test -f frontend/js/app.js
+          test -f frontend/data/crops.js
+          node -c frontend/js/app.js
+
+      - name: Prepare GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./frontend
+
+  deploy-pages:
+    name: Deploy Web App to GitHub Pages
+    needs: build-and-unit-tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  verify-deployment:
+    name: Verify Live Deployment
+    needs: deploy-pages
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: selenium-automation/package.json
+
+      - name: Install Selenium Node Dependencies
+        working-directory: selenium-automation
+        run: npm install --no-audit --no-fund
+
+      - name: Wait & Verify Live GitHub Pages Assets (HTTP 200)
+        env:
+          BASE_URL: ${{ needs.deploy-pages.outputs.page_url }}
+          REQUIRE_BASE_URL: "true"
+        working-directory: selenium-automation
+        run: |
+          for i in $(seq 1 12); do
+            if node tests/verifyDeployment.js; then
+              exit 0
+            fi
+            echo "Waiting for GitHub Pages propagation ($i/12)..."
+            sleep 5
+          done
+          exit 1
+
+  selenium-e2e:
+    name: Selenium Live Web E2E (470+ Tests)
+    needs: [ deploy-pages, verify-deployment ]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: selenium-automation/package.json
+
+      - name: Install Backend & Selenium Dependencies
+        run: |
+          pip install -r backend/requirements.txt
+          cd selenium-automation && npm install --no-audit --no-fund
+
+      - name: Start Supporting FastAPI API Service for E2E API Checks
+        run: |
+          nohup python backend/main.py 8000 > /tmp/fastapi.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health; then
+              echo "FastAPI healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/fastapi.log
+          exit 1
+
+      - name: Execute Node.js Selenium Suite Against Live GitHub Pages
+        env:
+          BASE_URL: ${{ needs.deploy-pages.outputs.page_url }}
+          API_BASE_URL: "http://127.0.0.1:8000"
+          HEADLESS: "true"
+          REQUIRE_BASE_URL: "true"
+        working-directory: selenium-automation
+        run: npm test
+
+      - name: Upload Selenium Excel, HTML, Screenshot & Log Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-e2e-reports
+          path: selenium-automation/Test Results/
+          retention-days: 30

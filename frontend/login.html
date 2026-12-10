@@ -207,7 +207,7 @@
       </button>
     </form>
 
-    <a href="/" class="back-link">← Return to Crop Recommendation Advisor</a>
+    <a href="index.html" class="back-link">← Return to Crop Recommendation Advisor</a>
   </div>
 
   <script>
@@ -268,7 +268,7 @@
 
         showSuccess(`Welcome back, ${data.user.name}! Redirecting...`);
         setTimeout(() => {
-          window.location.href = '/';
+          window.location.href = 'index.html';
         }, 800);
       } catch (err) {
         showError(err.message);
@@ -306,7 +306,7 @@
 
         showSuccess(`Account created for ${data.user.name}! Redirecting...`);
         setTimeout(() => {
-          window.location.href = '/';
+          window.location.href = 'index.html';
         }, 800);
       } catch (err) {
         showError(err.message);
