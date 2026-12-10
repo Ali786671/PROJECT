@@ -36,12 +36,50 @@ def main():
     failed = 0
     skipped = 0
 
+    def is_session_crash(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(
+            k in msg
+            for k in (
+                "disconnected",
+                "unable to connect to renderer",
+                "invalid session id",
+                "chrome not reachable",
+                "session deleted",
+            )
+        )
+
+    def recover_session(test_id: str):
+        nonlocal driver, advisor_page, login_page
+        logger.warning(f"Recovering crashed Appium Chrome session before retrying {test_id}...")
+        try:
+            driver.quit()
+        except Exception:
+            pass
+        driver = create_appium_driver()
+        advisor_page = MobileAdvisorPage(driver)
+        login_page = MobileLoginPage(driver)
+        if test_id.startswith(("TC_MOB_AUTH_00", "TC_MOB_AUTH_01")) or (
+            test_id.startswith("TC_MOB_REG_") and int(test_id.split("_")[-1]) >= 11
+        ):
+            login_page.open_login()
+        else:
+            advisor_page.open_home()
+
     try:
         advisor_page.open_home()
         for tc in cases:
             t0 = time.time()
             try:
-                with_retry(lambda: tc["run"](driver, advisor_page, login_page), config.MAX_RETRIES)
+                def _exec():
+                    try:
+                        return tc["run"](driver, advisor_page, login_page)
+                    except Exception as inner_exc:
+                        if is_session_crash(inner_exc):
+                            recover_session(tc["testId"])
+                        raise
+
+                with_retry(_exec, config.MAX_RETRIES)
                 elapsed = int((time.time() - t0) * 1000)
                 listener.record(tc, "PASS", elapsed, tc["expectedResult"])
                 passed += 1
@@ -54,7 +92,10 @@ def main():
         advisor_page.open_home()
         capture_screenshot(driver, "FINAL_MOBILE_SCREENSHOT")
     finally:
-        driver.quit()
+        try:
+            driver.quit()
+        except Exception:
+            pass
 
     duration_ms = int((time.time() - start_t) * 1000)
     total = len(listener.results)
