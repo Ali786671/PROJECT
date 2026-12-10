@@ -32,7 +32,8 @@ jobs:
   android-emulator-e2e:
     name: Android Emulator & Appium E2E (510 Tests)
     needs: setup-and-unit-check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -60,11 +61,13 @@ jobs:
           npm install -g appium
           appium driver install uiautomator2
 
-      - name: Enable KVM Acceleration for Android Emulator
+      - name: Enable KVM Acceleration & Check Disk Space
         run: |
           if [ -e /dev/kvm ]; then
             sudo chmod 666 /dev/kvm
           fi
+          ls -la /dev/kvm || echo "WARNING: /dev/kvm not found"
+          df -h
 
       - name: Start Android Emulator & Run Appium E2E Suite
         uses: reactivecircus/android-emulator-runner@v2
@@ -75,15 +78,22 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           heap-size: 1024M
+          avd-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            nohup python backend/main.py 8000 > /tmp/fastapi_mobile.log 2>&1 &
+            set -e
+            mkdir -p "appium-automation/Test Results/Logs"
+            adb devices
+            adb shell pm list packages | grep -iE "chrome|webview" || true
+            nohup python backend/main.py 8000 > /tmp/fastapi_mobile.log 2>&1 </dev/null &
+            API_PID=$!
             for i in $(seq 1 30); do
               if curl -sf http://127.0.0.1:8000/api/health; then break; fi
               sleep 1
             done
-            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure="*:chromedriver_autodownload" > /tmp/appium.log 2>&1 &
+            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure=uiautomator2:chromedriver_autodownload > /tmp/appium.log 2>&1 </dev/null &
+            APPIUM_PID=$!
             for i in $(seq 1 30); do
               if curl -sf http://127.0.0.1:4723/status; then break; fi
               sleep 1
@@ -93,7 +103,15 @@ jobs:
             export APPIUM_SERVER_URL="http://127.0.0.1:4723"
             export ANDROID_VERSION="13"
             export ANDROID_DEVICE_NAME="Pixel 6 Emulator (API 33)"
-            python appium-automation/runners/run_appium_suite.py
+            EXIT_CODE=0
+            python appium-automation/runners/run_appium_suite.py || EXIT_CODE=$?
+            timeout 10 adb logcat -d > "appium-automation/Test Results/Logs/android-logcat.log" 2>/dev/null || true
+            echo "=== Appium Server Log (tail) ==="
+            tail -n 60 /tmp/appium.log || true
+            echo "=== FastAPI Server Log (tail) ==="
+            tail -n 30 /tmp/fastapi_mobile.log || true
+            kill "$APPIUM_PID" "$API_PID" 2>/dev/null || true
+            exit "$EXIT_CODE"
 
       - name: Copy Server & Appium Logs into Test Results
         if: always()
@@ -101,7 +119,6 @@ jobs:
           mkdir -p "appium-automation/Test Results/Logs"
           cp -f /tmp/fastapi_mobile.log "appium-automation/Test Results/Logs/" || true
           cp -f /tmp/appium.log "appium-automation/Test Results/Logs/" || true
-          adb logcat -d > "appium-automation/Test Results/Logs/android-logcat.log" 2>/dev/null || true
 
       - name: Upload Appium Excel, HTML, Screenshot & Log Artifacts
         if: always()

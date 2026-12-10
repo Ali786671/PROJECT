@@ -9,10 +9,10 @@ def create_appium_driver():
     options.platform_name = config.PLATFORM_NAME
     options.automation_name = "UiAutomator2"
     options.device_name = config.DEVICE_NAME
-    options.set_capability("browserName", "Chrome")
-    options.set_capability("autoGrantPermissions", True)
-    options.set_capability("noReset", True)
-    options.set_capability("newCommandTimeout", 300)
+    options.browser_name = "Chrome"
+    options.auto_grant_permissions = True
+    options.no_reset = True
+    options.new_command_timeout = 300
     options.set_capability(
         "goog:chromeOptions",
         {
@@ -34,5 +34,6 @@ def create_appium_driver():
             return driver
         except Exception as err:
             last_err = err
+            print(f"[Appium Driver] Attempt {attempt + 1}/3 failed: {err}", flush=True)
             time.sleep(3)
     raise RuntimeError(f"Failed to start Appium Android Chrome session at {config.APPIUM_SERVER_URL}: {last_err}")
