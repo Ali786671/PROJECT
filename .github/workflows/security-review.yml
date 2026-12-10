@@ -68,13 +68,9 @@ jobs:
           pip-audit -r backend/requirements.txt -f json -o dep-scans/pip-audit.json || true
 
       - name: Run Trivy Filesystem Vulnerability Scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'json'
-          output: 'dep-scans/trivy.json'
-          ignore-unfixed: true
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy fs --format json --output dep-scans/trivy.json --ignore-unfixed . || true
 
       - name: Upload Dependency Scan Outputs
         uses: actions/upload-artifact@v4
