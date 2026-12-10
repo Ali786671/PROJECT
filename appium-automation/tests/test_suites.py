@@ -61,7 +61,7 @@ def build_appium_test_cases():
             add("AUTHZ", i, "Authorization", f"Mobile API access check for {ep}", lambda d, a, l, u=ep: _assert(requests.get(f"{config.API_BASE_URL}{u}", timeout=10).status_code == 200))
         else:
             tab = ["tab-advisor", "tab-disease", "tab-catalog", "tab-fertilizer", "tab-analytics", "tab-settings", "tab-advisor", "tab-catalog", "tab-fertilizer", "tab-settings"][i - 21]
-            add("AUTHZ", i, "Authorization", f"Authenticated farmer authorized for {tab}", lambda d, a, l, t=tab: (d.execute_script("localStorage.setItem('agro_user', JSON.stringify({id:2,name:'Ali',email:'ali@agro.ai',farm_location:'Delhi'})); checkUserSession();"), a.navigate_tab(t), _assert(a.is_visible((By.ID, t)))))
+            add("AUTHZ", i, "Authorization", f"Authenticated farmer authorized for {tab}", lambda d, a, l, t=tab: (d.execute_script("localStorage.setItem('agro_user', JSON.stringify({id:2,name:'Ali',email:'ali@agro.ai',farm_location:'Delhi'})); checkUserSession();"), a.navigate_tab(t), _assert(a.is_visible((By.CSS_SELECTOR, f"#{t}")))))
 
     # 3. Registration (20)
     for i in range(1, 21):
@@ -82,7 +82,7 @@ def build_appium_test_cases():
     add("NAV", 2, "Navigation", "Mobile hamburger closes menu drawer on second tap", lambda d, a, l: (a.close_menu(), _assert(not a.is_visible(a.MENU_DRAWER))), "Critical")
     for i in range(3, 31):
         tab = ["tab-advisor", "tab-disease", "tab-catalog", "tab-fertilizer", "tab-analytics", "tab-settings"][i % 6]
-        add("NAV", i, "Navigation", f"Mobile drawer navigates to {tab} & closes drawer (#{i})", lambda d, a, l, t=tab: (a.navigate_tab(t), _assert(a.is_visible((By.ID, t)) and not a.is_visible(a.MENU_DRAWER))))
+        add("NAV", i, "Navigation", f"Mobile drawer navigates to {tab} & closes drawer (#{i})", lambda d, a, l, t=tab: (a.navigate_tab(t), _assert(a.is_visible((By.CSS_SELECTOR, f"#{t}")) and not a.is_visible(a.MENU_DRAWER))))
 
     # 6. Dashboard (20)
     dash_checks = [
@@ -115,7 +115,7 @@ def build_appium_test_cases():
     for i in range(1, 41):
         if i <= 15:
             crop = test_data.CROPS_SAMPLE[i - 1]
-            add("CRUD", i, "CRUD Operations", f"Load crop benchmark '{crop}' into mobile form", lambda d, a, l, c=crop: (d.execute_script("loadCropBenchmark(arguments[0]);", c), _assert(a.is_visible((By.ID, "tab-advisor")))), crop)
+            add("CRUD", i, "CRUD Operations", f"Load crop benchmark '{crop}' into mobile form", lambda d, a, l, c=crop: (d.execute_script("loadCropBenchmark(arguments[0]);", c), _assert(a.is_visible((By.CSS_SELECTOR, "#tab-advisor")))), crop)
         elif i <= 30:
             add("CRUD", i, "CRUD Operations", f"Predict crop via POST /api/predict scenario #{i-15}", lambda d, a, l, k=i: _assert(requests.post(f"{config.API_BASE_URL}/api/predict", json={"N": 60 + k, "P": 45, "K": 40, "ph": 6.5, "temperature": 24, "humidity": 75, "rainfall": 150}, timeout=10).status_code == 200))
         else:
@@ -164,7 +164,7 @@ def build_appium_test_cases():
     # 15. File Upload (20)
     for i in range(1, 21):
         if i <= 10:
-            add("FILE", i, "File Upload", f"Mobile PDD Upload Photo mode & dropzone check #{i}", lambda d, a, l, k=i: (a.navigate_tab("tab-disease") if k == 1 else None, d.execute_script("setPddMode('upload');"), _assert(a.is_visible((By.ID, "pddViewUpload")))))
+            add("FILE", i, "File Upload", f"Mobile PDD Upload Photo mode & dropzone check #{i}", lambda d, a, l, k=i: (a.navigate_tab("tab-disease") if k == 1 else None, d.execute_script("setPddMode('upload');"), _assert(a.is_visible((By.CSS_SELECTOR, "#pddViewUpload")))))
         else:
             add("FILE", i, "File Upload", f"PDD leaf image upload API diagnosis #{i-10}", lambda d, a, l: _assert(requests.post(f"{config.API_BASE_URL}/api/disease/predict", json={"image_base64": sample_b64, "crop_hint": "tomato"}, timeout=15).status_code == 200))
 

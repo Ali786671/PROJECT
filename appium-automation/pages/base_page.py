@@ -4,6 +4,13 @@ from selenium.webdriver.support.ui import WebDriverWait
 from config import config
 
 
+def normalize_locator(locator):
+    by, val = locator
+    if by == By.ID:
+        return (By.CSS_SELECTOR, f"#{val}")
+    return locator
+
+
 class BasePage:
     def __init__(self, driver):
         self.driver = driver
@@ -16,7 +23,7 @@ class BasePage:
         return url
 
     def wait_visible(self, locator):
-        return self.wait.until(EC.visibility_of_element_located(locator))
+        return self.wait.until(EC.visibility_of_element_located(normalize_locator(locator)))
 
     def click_safe(self, locator):
         el = self.wait_visible(locator)
@@ -35,7 +42,7 @@ class BasePage:
 
     def is_visible(self, locator) -> bool:
         try:
-            els = self.driver.find_elements(*locator)
+            els = self.driver.find_elements(*normalize_locator(locator))
             return len(els) > 0 and els[0].is_displayed()
         except Exception:
             return False
