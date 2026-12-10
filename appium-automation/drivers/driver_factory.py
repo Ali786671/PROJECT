@@ -22,9 +22,6 @@ def create_appium_driver():
                 "--disable-fre",
                 "--disable-notifications",
                 "--ignore-certificate-errors",
-                "--disable-dev-shm-usage",
-                "--disable-gpu",
-                "--js-flags=--max-old-space-size=512",
             ]
         },
     )
