@@ -52,12 +52,12 @@ jobs:
       - name: Setup Node.js for Appium Server
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
-      - name: Install Python, Appium 2 & UiAutomator2 Driver
+      - name: Install Python, Appium & UiAutomator2 Driver
         run: |
           pip install -r backend/requirements.txt -r appium-automation/requirements.txt
-          npm install -g appium@2
+          npm install -g appium
           appium driver install uiautomator2
 
       - name: Enable KVM Acceleration for Android Emulator
@@ -83,7 +83,7 @@ jobs:
               if curl -sf http://127.0.0.1:8000/api/health; then break; fi
               sleep 1
             done
-            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > /tmp/appium.log 2>&1 &
+            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure="*:chromedriver_autodownload" > /tmp/appium.log 2>&1 &
             for i in $(seq 1 30); do
               if curl -sf http://127.0.0.1:4723/status; then break; fi
               sleep 1
