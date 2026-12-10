@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Crop Recommendation System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2e7d32;
+      --primary-dark: #1b5e20;
+      --primary-light: #e8f5e9;
+      --accent: #ff9800;
+      --bg: #f7faf7;
+      --card-bg: #ffffff;
+      --text-main: #212529;
+      --text-muted: #666e75;
+      --border: #e0e0e0;
+      --radius: 12px;
+      --shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    header h1 {
+      font-size: 2.1rem;
+      color: var(--primary-dark);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    header p {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    @media (min-width: 768px) {
+      .grid { grid-template-columns: 1.1fr 1fr; }
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .card-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    /* Presets */
+    .preset-group {
+      margin-bottom: 18px;
+    }
+    .preset-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      background: var(--primary-light);
+      border: 1px solid #c8e6c9;
+      color: var(--primary-dark);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover {
+      background: #c8e6c9;
+      transform: translateY(-1px);
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    label span.hint {
+      font-weight: 400;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.15);
+    }
+    .btn-submit {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 14px 20px;
+      border-radius: 8px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-top: 10px;
+    }
+    .btn-submit:hover {
+      background: var(--primary-dark);
+    }
+    .btn-submit:active {
+      transform: scale(0.99);
+    }
+    /* Results Display */
+    .result-empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .result-empty svg {
+      width: 56px;
+      height: 56px;
+      stroke: #a5d6a7;
+      margin-bottom: 12px;
+    }
+    .banner-recommendation {
+      background: linear-gradient(135deg, #2e7d32 0%, #388e3c 100%);
+      color: white;
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .banner-badge {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      background: rgba(255,255,255,0.2);
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    .banner-crop-name {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .banner-confidence {
+      font-size: 1.05rem;
+      opacity: 0.95;
+      margin-top: 4px;
+    }
+    .specs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .spec-card {
+      background: #f9fbf9;
+      border: 1px solid #e8ede8;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .spec-card .spec-title {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .spec-card .spec-value {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 2px;
+    }
+    .alternatives-list {
+      margin-bottom: 20px;
+    }
+    .alt-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #fdfdfd;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .alt-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .alt-conf {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    /* Graph Components */
+    .graph-card {
+      background: #fafdfa;
+      border: 1px solid #e0ede0;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 18px;
+      margin-bottom: 18px;
+    }
+    .graph-header {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chart-bar-row {
+      margin-bottom: 10px;
+    }
+    .chart-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .chart-bar-track {
+      width: 100%;
+      height: 14px;
+      background: #e8ede8;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .chart-bar-fill {
+      height: 100%;
+      border-radius: 20px;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .bg-bar-primary { background: linear-gradient(90deg, #2e7d32, #43a047); }
+    .bg-bar-alt1 { background: linear-gradient(90deg, #1976d2, #42a5f5); }
+    .bg-bar-alt2 { background: linear-gradient(90deg, #f57c00, #ffb74d); }
+
+    .nutrient-grid-chart {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .nutrient-column {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .nutrient-col-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .nutrient-col-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin: 2px 0;
+    }
+    .nutrient-col-ideal {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .nutrient-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+    .badge-optimal { background: #e8f5e9; color: #2e7d32; }
+    .badge-warning { background: #fff3e0; color: #e65100; }
+
+    /* Location Picker */
+    .location-box {
+      background: #f1f8f1;
+      border: 1px solid #c8e6c9;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+    .location-input-group {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .location-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .btn-loc {
+      background: #2e7d32;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+    .btn-loc:hover { opacity: 0.9; }
+    .btn-gps { background: #0288d1; }
+    .loc-status {
+      font-size: 0.8rem;
+      color: #2e7d32;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+      background: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid #dcedc8;
+    }
+
+    .advisory-box {
+      background: #fff8e1;
+      border-left: 4px solid var(--accent);
+      padding: 14px;
+      border-radius: 6px;
+      margin-top: 16px;
+    }
+    .advisory-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #b26a00;
+      margin-bottom: 6px;
+    }
+    .advisory-box ul {
+      margin-left: 18px;
+      font-size: 0.88rem;
+    }
+    .advisory-box li {
+      margin-bottom: 4px;
+    }
+    /* Loading spinner */
+    .spinner {
+      display: none;
+      text-align: center;
+      padding: 40px;
+    }
+    .spinner-circle {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #e0e0e0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🌱 AI Crop Suggestion Portal</h1>
+      <p>Data-Driven Agricultural Intelligence for Higher Farm Yields</p>
+    </header>
+
+    <div class="grid">
+      <!-- Left Column: User Interface (Farmer Form) -->
+      <div class="card">
+        <div class="card-title">📝 1. Enter Soil & Weather Data</div>
+
+        <!-- Location & Weather Auto-Detect Section -->
+        <div class="location-box">
+          <label style="margin-bottom:6px; font-size:0.85rem; color:#2e7d32; font-weight:700; display:block;">
+            📍 Select or Auto-Detect Farm Location:
+          </label>
+          <div class="location-input-group">
+            <input type="text" id="locQuery" class="location-input" placeholder="Type city, district, or state (e.g. Punjab, Pune, Guntur)..." onkeydown="if(event.key==='Enter'){event.preventDefault();fetchCityWeather();}">
+            <button type="button" class="btn-loc" onclick="fetchCityWeather()">🔍 Sync</button>
+            <button type="button" class="btn-loc btn-gps" onclick="detectGPSWeather()" title="Use GPS Location">📍 GPS</button>
+          </div>
+          <div class="preset-chips" style="margin-top: 6px;">
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('Punjab')">🌾 Punjab</button>
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('Maharashtra')">🍇 Maharashtra</button>
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('Andhra Pradesh')">🌶️ Andhra</button>
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('West Bengal')">🌾 Bengal</button>
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('Karnataka')">☕ Karnataka</button>
+            <button type="button" class="chip" style="font-size:0.75rem; padding:3px 8px;" onclick="quickLocation('Kerala')">🌴 Kerala</button>
+          </div>
+          <div id="locStatus" class="loc-status" style="display:none;">
+            <span>📍</span> <span id="locStatusText">Location synced!</span>
+          </div>
+        </div>
+
+        <div class="preset-group">
+          <div class="preset-label">Quick Field Presets:</div>
+          <div class="preset-chips">
+            <button type="button" class="chip" onclick="loadPreset('rice')">🌾 Wetland (Rice)</button>
+            <button type="button" class="chip" onclick="loadPreset('chickpea')">🌱 Dryland (Chickpea)</button>
+            <button type="button" class="chip" onclick="loadPreset('cotton')">🌿 Cash Crop (Cotton)</button>
+            <button type="button" class="chip" onclick="loadPreset('banana')">🍌 Fruit Orchard (Banana)</button>
+          </div>
+        </div>
+
+        <form id="cropForm" onsubmit="handlePredict(event)">
+          <div class="form-group">
+            <label for="n_val">Nitrogen (N) <span class="hint">Leaf growth (0-300 kg/ha)</span></label>
+            <input type="number" id="n_val" step="0.1" min="0" max="300" required value="85.0">
+          </div>
+          <div class="form-group">
+            <label for="p_val">Phosphorus (P) <span class="hint">Root & flower (0-250 kg/ha)</span></label>
+            <input type="number" id="p_val" step="0.1" min="0" max="250" required value="48.0">
+          </div>
+          <div class="form-group">
+            <label for="k_val">Potassium (K) <span class="hint">Immunity & water (0-300 kg/ha)</span></label>
+            <input type="number" id="k_val" step="0.1" min="0" max="300" required value="40.0">
+          </div>
+          <div class="form-group">
+            <label for="ph_val">Soil pH <span class="hint">Acidity/Alkalinity (3.5 - 9.9)</span></label>
+            <input type="number" id="ph_val" step="0.1" min="3.5" max="9.9" required value="6.4">
+          </div>
+          <div class="form-group">
+            <label for="temp_val">Temperature (°C) <span class="hint">Average ambient temp</span></label>
+            <input type="number" id="temp_val" step="0.1" min="-10" max="55" required value="24.5">
+          </div>
+          <div class="form-group">
+            <label for="humidity_val">Relative Humidity (%) <span class="hint">10% - 100%</span></label>
+            <input type="number" id="humidity_val" step="0.1" min="10" max="100" required value="82.0">
+          </div>
+          <div class="form-group">
+            <label for="rainfall_val">Rainfall (mm) <span class="hint">Seasonal water volume</span></label>
+            <input type="number" id="rainfall_val" step="0.1" min="0" max="2500" required value="240.0">
+          </div>
+
+          <button type="submit" class="btn-submit">🌾 Recommend Optimal Crops</button>
+        </form>
+      </div>
+
+      <!-- Right Column: Result Display -->
+      <div class="card" id="resultsContainer">
+        <div class="card-title">📊 2. Crop Suggestions & Advice</div>
+
+        <div id="loading" class="spinner">
+          <div class="spinner-circle"></div>
+          <p>Analyzing soil nutrients and climate parameters with AI...</p>
+        </div>
+
+        <div id="emptyState" class="result-empty">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+          <p>Enter your field's soil & weather data on the left to view the best crop recommendation.</p>
+        </div>
+
+        <div id="resultContent" style="display: none;">
+          <!-- Primary Recommendation Banner -->
+          <div class="banner-recommendation">
+            <div class="banner-badge">Top Recommendation</div>
+            <div class="banner-crop-name" id="recCropName">Rice</div>
+            <div class="banner-confidence">
+              <span>AI Suitability Match: <b id="recConfidence">96.7%</b></span>
+              <span id="recLocationTag" style="display:inline-block; margin-left:8px; background:rgba(255,255,255,0.22); padding:2px 10px; border-radius:12px; font-size:0.8rem; font-weight:600;">📍 Location: General Agro-Zone</span>
+            </div>
+          </div>
+
+          <!-- Growth Specs -->
+          <div class="specs-grid">
+            <div class="spec-card">
+              <div class="spec-title">Sowing Season</div>
+              <div class="spec-value" id="recSeason">Kharif</div>
+            </div>
+            <div class="spec-card">
+              <div class="spec-title">Water Demand</div>
+              <div class="spec-value" id="recWater">High</div>
+            </div>
+            <div class="spec-card">
+              <div class="spec-title">Growth Duration</div>
+              <div class="spec-value" id="recDuration">100-150 days</div>
+            </div>
+            <div class="spec-card">
+              <div class="spec-title">Optimal Soil</div>
+              <div class="spec-value" id="recSoil">Clayey loam</div>
+            </div>
+          </div>
+
+          <!-- Graph 1: Crop Suitability Match Graph -->
+          <div class="graph-card">
+            <div class="graph-header">
+              <span>📈 Crop Match Probability Graph</span>
+              <a href="/chart.html" target="_blank" style="font-size:0.75rem; color:var(--primary); font-weight:600; text-decoration:none;">Model Analytics ↗</a>
+            </div>
+            <div id="cropProbabilityBars"></div>
+          </div>
+
+          <!-- Graph 2: Soil Nutrients & pH Diagnostics -->
+          <div class="graph-card">
+            <div class="graph-header">
+              <span>🧪 Soil Nutrients vs. Optimal Crop Benchmark</span>
+            </div>
+            <div id="nutrientGridBars" class="nutrient-grid-chart"></div>
+          </div>
+
+          <!-- Alternative Options -->
+          <div class="card-title" style="font-size: 1.05rem; margin-top: 14px;">🌿 Alternative Suitable Options</div>
+          <div id="alternativesList" class="alternatives-list"></div>
+
+          <!-- Fertilizer & Agronomic Advice -->
+          <div class="advisory-box">
+            <div class="advisory-title">💡 Actionable Agronomic Advice</div>
+            <ul id="advisoryList"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentLocationName = "General Agro-Zone";
+
+    async function quickLocation(name) {
+      document.getElementById('locQuery').value = name;
+      await fetchCityWeather();
+    }
+
+    async function fetchCityWeather() {
+      const city = document.getElementById('locQuery').value.trim();
+      if (!city) return;
+      showLocStatus(`Fetching weather for ${city}...`);
+      try {
+        const res = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+        const data = await res.json();
+        applyWeatherData(data);
+      } catch (err) {
+        showLocStatus(`Failed to fetch weather: ${err.message}`);
+      }
+    }
+
+    function detectGPSWeather() {
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser. Please type your city.");
+        return;
+      }
+      showLocStatus("Detecting GPS coordinates...");
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          showLocStatus(`GPS acquired (${lat.toFixed(2)}°, ${lon.toFixed(2)}°). Fetching climate...`);
+          try {
+            const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+            const data = await res.json();
+            applyWeatherData(data);
+          } catch (err) {
+            showLocStatus(`Weather sync error: ${err.message}`);
+          }
+        },
+        (error) => {
+          showLocStatus(`GPS unavailable (${error.message}). Try typing your city or state.`);
+        },
+        { timeout: 8000 }
+      );
+    }
+
+    function applyWeatherData(data) {
+      if (!data || !data.success) return;
+      currentLocationName = data.location;
+      document.getElementById('temp_val').value = data.temperature;
+      document.getElementById('humidity_val').value = data.humidity;
+      document.getElementById('rainfall_val').value = data.rainfall;
+      showLocStatus(`📍 ${data.location} synced! 🌡️ ${data.temperature}°C | 💧 ${data.humidity}% | 🌧️ ${data.rainfall}mm`);
+      handlePredict(new Event('submit'));
+    }
+
+    function showLocStatus(msg) {
+      const el = document.getElementById('locStatus');
+      const txt = document.getElementById('locStatusText');
+      el.style.display = 'flex';
+      txt.textContent = msg;
+    }
+
+    const PRESETS = {
+      rice: { N: 85.0, P: 48.0, K: 40.0, ph: 6.4, temp: 24.5, humidity: 82.0, rain: 240.0 },
+      chickpea: { N: 35.0, P: 65.0, K: 80.0, ph: 6.8, temp: 19.5, humidity: 17.5, rain: 75.0 },
+      cotton: { N: 118.0, P: 46.0, K: 20.0, ph: 6.8, temp: 24.0, humidity: 80.0, rain: 80.0 },
+      banana: { N: 105.0, P: 82.0, K: 50.0, ph: 6.1, temp: 27.5, humidity: 81.0, rain: 110.0 }
+    };
+
+    function loadPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.getElementById('n_val').value = p.N;
+      document.getElementById('p_val').value = p.P;
+      document.getElementById('k_val').value = p.K;
+      document.getElementById('ph_val').value = p.ph;
+      document.getElementById('temp_val').value = p.temp;
+      document.getElementById('humidity_val').value = p.humidity;
+      document.getElementById('rainfall_val').value = p.rain;
+      handlePredict(new Event('submit'));
+    }
+
+    async function handlePredict(e) {
+      if (e) e.preventDefault();
+      const payload = {
+        N: parseFloat(document.getElementById('n_val').value),
+        P: parseFloat(document.getElementById('p_val').value),
+        K: parseFloat(document.getElementById('k_val').value),
+        ph: parseFloat(document.getElementById('ph_val').value),
+        temperature: parseFloat(document.getElementById('temp_val').value),
+        humidity: parseFloat(document.getElementById('humidity_val').value),
+        rainfall: parseFloat(document.getElementById('rainfall_val').value),
+        location: currentLocationName
+      };
+
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('resultContent').style.display = 'none';
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+        const response = await fetch('/api/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        renderResult(data);
+      } catch (err) {
+        alert("Failed to communicate with recommendation engine. Please check if web server is running.");
+      } finally {
+        document.getElementById('loading').style.display = 'none';
+      }
+    }
+
+    function renderResult(data) {
+      document.getElementById('resultContent').style.display = 'block';
+      document.getElementById('recCropName').textContent = data.recommended_crop;
+      document.getElementById('recConfidence').textContent = `${data.confidence}%`;
+
+      const locTag = document.getElementById('recLocationTag');
+      if (locTag) {
+        locTag.textContent = "📍 " + (data.location || currentLocationName);
+      }
+
+      const prof = data.crop_profile || {};
+      document.getElementById('recSeason').textContent = prof.season || 'Standard Season';
+      document.getElementById('recWater').textContent = prof.water || 'Moderate';
+      document.getElementById('recDuration').textContent = prof.duration || '90-120 days';
+      document.getElementById('recSoil').textContent = prof.soil || 'Loamy soil';
+
+      // Graph 1: Crop Match Probability Bars
+      const probBars = document.getElementById('cropProbabilityBars');
+      if (probBars) {
+        probBars.innerHTML = '';
+        const allCrops = [
+          { crop: data.recommended_crop, conf: data.confidence, cls: 'bg-bar-primary', rank: '🏆 1st' },
+          ...(data.alternative_crops || []).map((alt, i) => ({
+            crop: alt.crop,
+            conf: alt.confidence,
+            cls: i === 0 ? 'bg-bar-alt1' : 'bg-bar-alt2',
+            rank: `#${i + 2}`
+          }))
+        ];
+
+        allCrops.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'chart-bar-row';
+          row.innerHTML = `
+            <div class="chart-bar-labels">
+              <span>${item.rank} ${item.crop}</span>
+              <span style="font-family:monospace; font-weight:700;">${item.conf}%</span>
+            </div>
+            <div class="chart-bar-track">
+              <div class="chart-bar-fill ${item.cls}" style="width: ${Math.max(item.conf, 2)}%"></div>
+            </div>
+          `;
+          probBars.appendChild(row);
+        });
+      }
+
+      // Graph 2: Soil Nutrients Grid
+      const nutGrid = document.getElementById('nutrientGridBars');
+      if (nutGrid) {
+        nutGrid.innerHTML = '';
+        const params = data.suitability_analysis?.parameters || {};
+        const keyParams = ['N', 'P', 'K', 'ph'];
+        keyParams.forEach(k => {
+          const p = params[k];
+          if (!p) return;
+          const col = document.createElement('div');
+          col.className = 'nutrient-column';
+          const isOpt = p.status === 'Optimal';
+          col.innerHTML = `
+            <div class="nutrient-col-title">${p.label.split(' ')[0]}</div>
+            <div class="nutrient-col-val">${p.actual}</div>
+            <div class="nutrient-col-ideal">Ideal: ${p.ideal_min || '-'}-${p.ideal_max || '-'}</div>
+            <div class="nutrient-badge ${isOpt ? 'badge-optimal' : 'badge-warning'}">${isOpt ? '✓ Optimal' : '⚠️ ' + p.status.split('/')[0]}</div>
+          `;
+          nutGrid.appendChild(col);
+        });
+      }
+
+      // Alternatives
+      const altContainer = document.getElementById('alternativesList');
+      altContainer.innerHTML = '';
+      (data.alternative_crops || []).forEach((alt, idx) => {
+        const row = document.createElement('div');
+        row.className = 'alt-item';
+        row.innerHTML = `
+          <div>
+            <span class="alt-name">#${idx + 2} ${alt.crop}</span>
+            <div style="font-size:0.75rem; color:#666;">Season: ${alt.details.season || 'N/A'}</div>
+          </div>
+          <span class="alt-conf">${alt.confidence}% match</span>
+        `;
+        altContainer.appendChild(row);
+      });
+
+      // Advisory
+      const advList = document.getElementById('advisoryList');
+      advList.innerHTML = '';
+      const tips = data.suitability_analysis?.agronomic_advisory || [];
+      tips.forEach(tip => {
+        const li = document.createElement('li');
+        li.textContent = tip;
+        advList.appendChild(li);
+      });
+    }
+
+    // Auto-load initial prediction on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      handlePredict(null);
+    });
+  </script>
+</body>
+</html>

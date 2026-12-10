@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmer Sign In • Agro Crop Advisory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body {
+      background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 50%, #388e3c 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-container {
+      width: 100%;
+      max-width: 440px;
+      background: white;
+      border-radius: 18px;
+      padding: 32px 28px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    }
+    .auth-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .auth-logo {
+      width: 52px;
+      height: 52px;
+      background: #e8f5e9;
+      border: 1px solid #c8e6c9;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+    }
+    .auth-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #1b5e20;
+    }
+    .auth-sub {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+    .auth-tabs {
+      display: flex;
+      background: #f1f8f1;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .auth-tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #6b7280;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .auth-tab-btn.active {
+      background: white;
+      color: #1b5e20;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .demo-callout {
+      background: #fff8e1;
+      border: 1px dashed #ffb300;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .demo-callout-text {
+      font-size: 0.8rem;
+      color: #8d6e63;
+      font-weight: 600;
+    }
+    .btn-demo-quick {
+      background: #f57c00;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-demo-quick:hover { background: #e65100; }
+    .alert-error {
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      color: #b91c1c;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-success {
+      background: #dcfce7;
+      border: 1px solid #86efac;
+      color: #15803d;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 18px;
+      font-size: 0.85rem;
+      color: #4b5563;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .back-link:hover { color: #1b5e20; text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <div class="auth-container">
+    <div class="auth-header">
+      <div class="auth-logo">🌱</div>
+      <div class="auth-title">
+        Agro Farmer Portal
+      </div>
+      <div class="auth-sub">Sign in to manage soil health and crop predictions</div>
+    </div>
+
+    <!-- Toggle Tabs -->
+    <div class="auth-tabs">
+      <button type="button" id="tabLoginBtn" class="auth-tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+      <button type="button" id="tabRegisterBtn" class="auth-tab-btn" onclick="switchAuthTab('register')">Create Account</button>
+    </div>
+
+    <!-- Alerts -->
+    <div id="authError" class="alert-error"></div>
+    <div id="authSuccess" class="alert-success"></div>
+
+    <!-- Quick Demo Box -->
+    <div class="demo-callout" id="demoBox">
+      <div class="demo-callout-text">
+        <span>🌾 Try Demo Farmer Account</span>
+      </div>
+      <button type="button" class="btn-demo-quick" onclick="useDemoAccount()">1-Click Demo</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label for="loginName">Farmer / User Name</label>
+        <input type="text" id="loginName" required placeholder="e.g. Ramesh Kumar" value="Ramesh Kumar">
+      </div>
+      <div class="form-group">
+        <label for="loginEmail">Email Address</label>
+        <input type="email" id="loginEmail" required placeholder="e.g. farmer@agro.ai" value="farmer@agro.ai">
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" required placeholder="••••••••" value="farmer123">
+      </div>
+      <button type="submit" class="btn-primary" id="btnSubmitLogin" style="margin-top:8px;">
+        🔐 Sign In to Farmer Portal
+      </button>
+    </form>
+
+    <!-- REGISTER FORM -->
+    <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label for="regName">Full Name</label>
+        <input type="text" id="regName" required placeholder="e.g. Ramesh Kumar">
+      </div>
+      <div class="form-group">
+        <label for="regEmail">Email Address</label>
+        <input type="email" id="regEmail" required placeholder="farmer@example.com">
+      </div>
+      <div class="form-group">
+        <label for="regLocation">Primary Farm Location</label>
+        <input type="text" id="regLocation" required placeholder="e.g. Amritsar, Punjab / Guntur, AP" value="Amritsar, Punjab">
+      </div>
+      <div class="form-group">
+        <label for="regPassword">Create Password</label>
+        <input type="password" id="regPassword" required placeholder="Minimum 4 characters">
+      </div>
+      <button type="submit" class="btn-primary" id="btnSubmitRegister" style="margin-top:8px;">
+        🌾 Register Farmer Account
+      </button>
+    </form>
+
+    <a href="/" class="back-link">← Return to Crop Recommendation Advisor</a>
+  </div>
+
+  <script>
+    function switchAuthTab(mode) {
+      const loginForm = document.getElementById('loginForm');
+      const regForm = document.getElementById('registerForm');
+      const tabLogin = document.getElementById('tabLoginBtn');
+      const tabReg = document.getElementById('tabRegisterBtn');
+      const demoBox = document.getElementById('demoBox');
+      clearAlerts();
+
+      if (mode === 'login') {
+        loginForm.style.display = 'block';
+        regForm.style.display = 'none';
+        tabLogin.classList.add('active');
+        tabReg.classList.remove('active');
+        demoBox.style.display = 'flex';
+      } else {
+        loginForm.style.display = 'none';
+        regForm.style.display = 'block';
+        tabLogin.classList.remove('active');
+        tabReg.classList.add('active');
+        demoBox.style.display = 'none';
+      }
+    }
+
+    function useDemoAccount() {
+      document.getElementById('loginName').value = 'Ramesh Kumar';
+      document.getElementById('loginEmail').value = 'farmer@agro.ai';
+      document.getElementById('loginPassword').value = 'farmer123';
+      handleLogin(new Event('submit'));
+    }
+
+    async function handleLogin(e) {
+      if (e) e.preventDefault();
+      clearAlerts();
+      const name = document.getElementById('loginName').value.trim();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+
+      const btn = document.getElementById('btnSubmitLogin');
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.message || "Invalid credentials");
+        }
+        // Save session
+        localStorage.setItem('agro_user', JSON.stringify(data.user));
+        localStorage.setItem('agro_token', data.token);
+
+        showSuccess(`Welcome back, ${data.user.name}! Redirecting...`);
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 800);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔐 Sign In to Farmer Portal";
+      }
+    }
+
+    async function handleRegister(e) {
+      if (e) e.preventDefault();
+      clearAlerts();
+      const name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const farm_location = document.getElementById('regLocation').value.trim();
+      const password = document.getElementById('regPassword').value.trim();
+
+      const btn = document.getElementById('btnSubmitRegister');
+      btn.disabled = true;
+      btn.textContent = "Registering...";
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password, farm_location })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.message || "Registration failed");
+        }
+        // Save session
+        localStorage.setItem('agro_user', JSON.stringify(data.user));
+        localStorage.setItem('agro_token', data.token);
+
+        showSuccess(`Account created for ${data.user.name}! Redirecting...`);
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 800);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🌾 Register Farmer Account";
+      }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('authError');
+      el.textContent = "⚠️ " + msg;
+      el.style.display = 'block';
+    }
+
+    function showSuccess(msg) {
+      const el = document.getElementById('authSuccess');
+      el.textContent = "✓ " + msg;
+      el.style.display = 'block';
+    }
+
+    function clearAlerts() {
+      document.getElementById('authError').style.display = 'none';
+      document.getElementById('authSuccess').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

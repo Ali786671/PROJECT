@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validating the Poisson Model for Customer Arrivals at a Bank Branch Using the Chi-Square Goodness of Fit Test</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- MathJax for rendering academic mathematical notation -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+    <!-- Sticky Navigation Header -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="#" class="brand-badge">
+                <div class="brand-icon">🏦</div>
+                <div class="brand-text">
+                    <h1>Bank Arrival Model Validator</h1>
+                    <span>Poisson Distribution & Chi-Square Goodness of Fit</span>
+                </div>
+            </a>
+            <nav class="main-nav">
+                <a href="#overview">Overview</a>
+                <a href="#theory">Theory</a>
+                <a href="#datasets">Data & Testing</a>
+                <a href="#visuals">Visuals</a>
+                <a href="#queuing">Queueing ($M/M/c$)</a>
+                <a href="#simulation">Bank Sim</a>
+                <a href="#quiz">Quiz</a>
+                <a href="#report">Full Report</a>
+                <button class="btn-print" id="printReportBtn">🖨️ Print / Save PDF</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="hero-inner">
+            <div class="hero-tags">
+                <span class="tag-badge">Applied Probability</span>
+                <span class="tag-badge">Hypothesis Testing</span>
+                <span class="tag-badge">Operations Research</span>
+                <span class="tag-badge">Queuing Theory</span>
+            </div>
+            <h1 class="hero-title">Validating the Poisson Model for Customer Arrivals at a Bank Branch Using the Chi-Square Goodness of Fit Test</h1>
+            <p class="hero-subtitle">
+                An empirical inquiry into bank customer arrival patterns: testing whether random foot-traffic adheres to memoryless Poisson dynamics, determining degrees of freedom under parameter estimation, and evaluating operational impacts on teller queueing.
+            </p>
+
+            <!-- Real-time KPI Summary Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Estimated Rate ($\hat{\lambda}$)</div>
+                    <div class="kpi-value" id="kpiLambda">2.983</div>
+                    <div class="kpi-desc">Arrivals per interval</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Dispersion Index (VMR)</div>
+                    <div class="kpi-value" id="kpiVmr">0.811</div>
+                    <div class="kpi-desc">Variance-to-Mean Ratio ($s^2/\bar{X}$)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Chi-Square Stat ($\chi^2$)</div>
+                    <div class="kpi-value" id="kpiChi2">1.792</div>
+                    <div class="kpi-desc">$\sum (O - E)^2 / E$</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Degrees of Freedom ($df$)</div>
+                    <div class="kpi-value" id="kpiDf">5</div>
+                    <div class="kpi-desc">$df = k' - 1 - 1$</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Critical Value ($\chi^2_{\alpha}$)</div>
+                    <div class="kpi-value" id="kpiCrit">11.071</div>
+                    <div class="kpi-desc">Threshold at $\alpha = 0.05$</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">P-Value</div>
+                    <div class="kpi-value" id="kpiPVal">0.8771</div>
+                    <div class="kpi-desc">Tail probability $P(X \ge \chi^2)$</div>
+                </div>
+            </div>
+
+            <!-- Dynamic Diagnostic Verdict Card -->
+            <div id="verdictBanner" class="verdict-card validated">
+                <h3 id="verdictTitle">✅ Poisson Model Validated (p = 0.8771 ≥ α = 0.05)</h3>
+                <p id="verdictExplanation">
+                    <strong>Conclusion:</strong> Fail to reject $H_0$. Empirical bank customer arrival patterns are statistically indistinguishable from a true Poisson process.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Container -->
+    <main class="container">
+
+        <!-- SECTION 1: Problem Context & The 4 Poisson Axioms -->
+        <section id="overview" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">1. Context & Motivation</span>
+                <h2 class="section-title">The Bank Arrival Problem & Poisson Process Axioms</h2>
+                <p class="section-desc">
+                    Commercial bank branches must balance two conflicting costs: the operational cost of staffing teller windows and the reputational cost of long customer waiting queues. Almost all classical queuing models ($M/M/1$, $M/M/c$) rely on the fundamental assumption that customer arrivals form a **homogeneous Poisson process**. But does real customer behavior satisfy this mathematical ideal?
+                </p>
+            </div>
+
+            <div class="axioms-grid">
+                <div class="axiom-card">
+                    <div class="axiom-header">
+                        <div class="axiom-num">1</div>
+                        <h4>Independence</h4>
+                    </div>
+                    <p>The number of customers entering the bank branch in any non-overlapping time interval is mutually independent of arrivals in any other interval.</p>
+                    <div class="axiom-example">
+                        <strong>Bank Reality:</strong> Holds when individuals visit for private errands. Fails when external triggers (e.g., bus drop-off, office closing) cause correlated bursts.
+                    </div>
+                </div>
+
+                <div class="axiom-card">
+                    <div class="axiom-header">
+                        <div class="axiom-num">2</div>
+                        <h4>Stationarity</h4>
+                    </div>
+                    <p>The probability of an arrival during an interval of length $\Delta t$ depends only on the duration $\Delta t$, not on the absolute clock time.</p>
+                    <div class="axiom-example">
+                        <strong>Bank Reality:</strong> Holds during stable periods (e.g., 9:30 AM–11:30 AM). Fails when comparing lunch rush (12:00–1:30 PM) to morning lulls.
+                    </div>
+                </div>
+
+                <div class="axiom-card">
+                    <div class="axiom-header">
+                        <div class="axiom-num">3</div>
+                        <h4>Singularity (Orderliness)</h4>
+                    </div>
+                    <p>The probability of two or more customers arriving simultaneously in an infinitesimal sub-interval $\Delta t \to 0$ is negligible: $P(X \ge 2) = o(\Delta t)$.</p>
+                    <div class="axiom-example">
+                        <strong>Bank Reality:</strong> Holds when patrons walk in single-file. Fails when families or business partners enter as a cohort (batch arrivals).
+                    </div>
+                </div>
+
+                <div class="axiom-card">
+                    <div class="axiom-header">
+                        <div class="axiom-num">4</div>
+                        <h4>Proportionality</h4>
+                    </div>
+                    <p>The probability of exactly one customer arrival in an infinitesimal time window $\Delta t$ is directly proportional to the window length: $\lambda \Delta t + o(\Delta t)$.</p>
+                    <div class="axiom-example">
+                        <strong>Bank Reality:</strong> Doubling a 5-minute observation window to 10 minutes doubles the expected number of arrivals under stable conditions.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Mathematical Formulations & Goodness-of-Fit Mechanics -->
+        <section id="theory" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">2. Mathematical Methodology</span>
+                <h2 class="section-title">The Chi-Square Goodness of Fit Test Protocol</h2>
+                <p class="section-desc">
+                    To validate whether empirical branch observations $O_k$ follow a theoretical Poisson distribution, we execute Pearson's Chi-Square Goodness of Fit test with Cochran bin pooling.
+                </p>
+            </div>
+
+            <div class="formula-cards-grid">
+                <div class="formula-card">
+                    <h4>Step 1: Hypotheses Formulation</h4>
+                    <div class="math-display">
+                        $H_0: X \sim \text{Poisson}(\lambda)$<br>
+                        $H_1: X \nsim \text{Poisson}(\lambda)$
+                    </div>
+                    <p>
+                        $H_0$ states that customer arrivals in equal-duration intervals follow a Poisson distribution with unspecified rate $\lambda$. $H_1$ posits that the empirical distribution deviates significantly from Poisson.
+                    </p>
+                </div>
+
+                <div class="formula-card">
+                    <h4>Step 2: Parameter Estimation (MLE)</h4>
+                    <div class="math-display">
+                        $\hat{\lambda} = \bar{X} = \frac{\sum_{k=0}^{m} k \cdot O_k}{\sum_{k=0}^{m} O_k} = \frac{T}{N}$
+                    </div>
+                    <p>
+                        Because the true population arrival rate $\lambda$ is unknown a priori, we estimate $\hat{\lambda}$ via the Maximum Likelihood Estimator (sample mean), where $T$ is total customers and $N$ is total intervals observed.
+                    </p>
+                </div>
+
+                <div class="formula-card">
+                    <h4>Step 3: Poisson Theoretical Probabilities</h4>
+                    <div class="math-display">
+                        $P(X = k) = \frac{e^{-\hat{\lambda}} \hat{\lambda}^k}{k!}, \quad P(X \ge m) = 1 - \sum_{k=0}^{m-1} P(X=k)$
+                    </div>
+                    <p>
+                        Theoretical probabilities are calculated for each arrival count $k$. The uppermost bin represents $k \ge m$ to guarantee that probabilities sum exactly to $1.0000$ ($100\%$).
+                    </p>
+                </div>
+
+                <div class="formula-card">
+                    <h4>Step 4: Expected Frequencies & Cochran's Rule</h4>
+                    <div class="math-display">
+                        $E_k = N \cdot P(X = k) \ge 5.0$
+                    </div>
+                    <p>
+                        The expected frequency $E_k$ represents how many intervals would contain $k$ arrivals if $H_0$ were strictly true. Under <strong>Cochran's Rule</strong>, tail categories with $E_k < 5$ must be pooled with adjacent bins to prevent test statistic inflation.
+                    </p>
+                </div>
+
+                <div class="formula-card">
+                    <h4>Step 5: Chi-Square Test Statistic</h4>
+                    <div class="math-display">
+                        $\chi^2 = \sum_{i=1}^{k'} \frac{(O_i' - E_i')^2}{E_i'}$
+                    </div>
+                    <p>
+                        Summed across all $k'$ pooled categories. If the Poisson model fits the bank data well, each difference $(O_i' - E_i')$ will be small, yielding a low $\chi^2$ statistic.
+                    </p>
+                </div>
+
+                <div class="formula-card">
+                    <h4>Step 6: Degrees of Freedom & Decision Rule</h4>
+                    <div class="math-display">
+                        $df = k' - 1 - p = k' - 2$
+                    </div>
+                    <p>
+                        We lose 1 degree of freedom because frequencies sum to $N$ ($\sum E_i = N$), and 1 degree of freedom because parameter $\lambda$ was estimated from the sample data ($p = 1$).
+                    </p>
+                    <ul>
+                        <li>If $\chi^2 \le \chi^2_{\alpha, df}$ (or $p \ge \alpha$): <strong>Fail to Reject $H_0$</strong> (Model Validated).</li>
+                        <li>If $\chi^2 > \chi^2_{\alpha, df}$ (or $p < \alpha$): <strong>Reject $H_0$</strong> (Poisson Model Rejected).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: Empirical Branch Datasets & Controls -->
+        <section id="datasets" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">3. Empirical Branch Datasets</span>
+                <h2 class="section-title">Test Benchmarks & Scenario Explorer</h2>
+                <p class="section-desc">
+                    Explore real-world branch arrival datasets or supply your own custom observation counts. Observe how different foot-traffic conditions impact goodness of fit.
+                </p>
+            </div>
+
+            <div class="controls-card">
+                <div class="controls-row">
+                    <div class="control-group">
+                        <label for="datasetSelect">Branch Operating Scenario / Dataset:</label>
+                        <select id="datasetSelect" class="styled-select">
+                            <option value="morning">Morning Off-Peak (9:30 AM - 12:30 PM) [Passes H₀]</option>
+                            <option value="afternoon">Afternoon Business Flow (2:00 PM - 4:30 PM) [Passes H₀]</option>
+                            <option value="lunch_rush">Downtown Lunch Hour Rush (12:00 PM - 2:00 PM) [Fails H₀ - Overdispersed]</option>
+                            <option value="appointments">Wealth Advisory Desk (Scheduled Appointments) [Fails H₀ - Paced]</option>
+                            <option value="custom">✏️ Custom Empirical Dataset (User Editable)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="alphaSelect">Significance Level ($\alpha$):</label>
+                        <select id="alphaSelect" class="styled-select">
+                            <option value="0.01">α = 0.01 (99% Confidence Level)</option>
+                            <option value="0.05" selected>α = 0.05 (95% Confidence Level - Standard)</option>
+                            <option value="0.10">α = 0.10 (90% Confidence Level)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="intervalSelect">Observation Interval Duration:</label>
+                        <select id="intervalSelect" class="styled-select">
+                            <option value="5">5 Minutes</option>
+                            <option value="10" selected>10 Minutes</option>
+                            <option value="15">15 Minutes</option>
+                            <option value="20">20 Minutes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="preset-desc-box" id="presetDesc">
+                    120 ten-minute observation windows across 4 business days. Customers enter individually and randomly. Equidispersed (VMR ≈ 0.81). Ideal Poisson candidate.
+                </div>
+
+                <!-- Custom Data Editor (Hidden unless 'custom' is selected) -->
+                <div class="custom-editor-box hidden" id="customDataEditor">
+                    <h4>Edit Observed Arrival Counts</h4>
+                    <p style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">
+                        Specify how many observation intervals experienced $k$ customer arrivals:
+                    </p>
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Arrivals ($k$)</th>
+                                <th>Observed Intervals ($O_k$)</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                    <button class="btn-add-row" id="addRowBtn">+ Add Arrival Row (k)</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: Live Chi-Square Computation Table -->
+        <section class="section-block">
+            <div class="section-header">
+                <span class="section-tag">4. Transparent Step-by-Step Audit</span>
+                <h2 class="section-title">Live Goodness-of-Fit Computation Table</h2>
+                <p class="section-desc">
+                    Every calculation step—from theoretical probability through Cochran pooling ($E_i \ge 5$) to squared normalized residuals—is audited in real time below:
+                </p>
+            </div>
+
+            <div class="table-responsive">
+                <table class="calc-table">
+                    <thead>
+                        <tr>
+                            <th>Pooled Category ($k$)</th>
+                            <th>Observed Intervals ($O_i$)</th>
+                            <th>Poisson Probability $P(X=k)$</th>
+                            <th>Expected Intervals ($E_i$)</th>
+                            <th>Residual ($O_i - E_i$)</th>
+                            <th>$(O_i - E_i)^2$</th>
+                            <th>Component $\frac{(O_i - E_i)^2}{E_i}$</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calcTableBody">
+                        <!-- Populated dynamically by JS -->
+                    </tbody>
+                    <tfoot id="calcTableFoot">
+                        <!-- Populated dynamically by JS -->
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECTION 5: Visual Analytics & Distribution Comparison -->
+        <section id="visuals" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">5. Visual Diagnostics</span>
+                <h2 class="section-title">Empirical vs Theoretical Distribution Analysis</h2>
+                <p class="section-desc">
+                    Visual inspection of observed frequencies against theoretical Poisson expectations, along with continuous Chi-Square distribution mapping of the test statistic.
+                </p>
+            </div>
+
+            <div class="charts-grid">
+                <!-- Chart 1: Bar Chart of Observed vs Expected -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4>Observed vs Poisson Expected Frequencies</h4>
+                        <div class="chart-legend">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #2563eb;"></div>
+                                <span>Observed ($O_k$)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #10b981;"></div>
+                                <span>Expected ($E_k$)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #f59e0b; height: 3px;"></div>
+                                <span>Poisson Curve</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="svg-chart-container">
+                        <svg id="fitChartSvg" viewBox="0 0 640 300"></svg>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Chi-Square Density Curve with Rejection Region -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4>Theoretical Chi-Square PDF & Rejection Region</h4>
+                        <div class="chart-legend">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #fee2e2; border: 1px solid #ef4444;"></div>
+                                <span>Rejection Zone ($\alpha$)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #059669;"></div>
+                                <span>Calculated $\chi^2$</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="svg-chart-container">
+                        <svg id="chiDistSvg" viewBox="0 0 640 260"></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dispersion Index Gauge -->
+            <div class="dispersion-card">
+                <h4 style="font-size: 1.05rem; margin-bottom: 8px;">Equidispersion Check (Variance-to-Mean Ratio)</h4>
+                <p style="font-size: 0.9rem; color: #64748b;">
+                    A cornerstone mathematical property of the Poisson distribution is that <strong>$\text{Mean} = \text{Variance} = \lambda$</strong>, meaning the Variance-to-Mean Ratio (VMR) $D = s^2 / \bar{X} \approx 1.0$.
+                </p>
+                <div class="dispersion-track">
+                    <div class="dispersion-needle" id="dispersionMeterFill" style="left: 45%;"></div>
+                </div>
+                <div class="dispersion-labels">
+                    <span>Underdispersed ($D < 0.8$ - Paced)</span>
+                    <span><strong>Equidispersed ($D \approx 1.0$ - True Poisson)</strong></span>
+                    <span>Overdispersed ($D > 1.2$ - Clustered / Batch)</span>
+                </div>
+                <div id="dispersionLabel" style="margin-top: 14px; font-size: 0.92rem;">
+                    <!-- Updated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 6: Queuing Theory Application (M/M/c Model) -->
+        <section id="queuing" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">6. Operational Banking Impact</span>
+                <h2 class="section-title">Queueing Theory & Teller Staffing Optimization ($M/M/c$)</h2>
+                <p class="section-desc">
+                    Validating the Poisson arrival model is not merely an academic exercise—it unlocks exact Erlang-C ($M/M/c$) queueing formulas to predict customer wait times and prevent branch bottlenecks.
+                </p>
+            </div>
+
+            <div class="queuing-grid">
+                <!-- Controls for Tellers -->
+                <div class="teller-control-card">
+                    <h4 style="font-size: 1.1rem; color: #0f172a;">Branch Staffing Parameters</h4>
+                    
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <span>Active Teller Counters ($c$):</span>
+                            <span class="slider-val" id="tellersValDisplay">3 Tellers</span>
+                        </div>
+                        <input type="range" id="tellersInput" min="1" max="6" value="3" step="1">
+                        <small style="color: #64748b;">Adjust teller windows open at the counter.</small>
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <span>Avg Service Time per Customer:</span>
+                            <span class="slider-val" id="serviceValDisplay">5.0 mins</span>
+                        </div>
+                        <input type="range" id="serviceInput" min="1.5" max="12.0" value="5.0" step="0.5">
+                        <small style="color: #64748b;">Average transaction time (cash, deposits, inquiries).</small>
+                    </div>
+
+                    <div style="background: #f1f5f9; padding: 12px; border-radius: 8px; font-size: 0.82rem; color: #475569;">
+                        <strong>Erlang-C Principle:</strong> When $H_0$ holds, the interarrival time between customers is exponentially distributed ($\text{Exp}(\lambda)$), making the branch an $M/M/c$ queue.
+                    </div>
+                </div>
+
+                <!-- Real-time Queue Performance Metrics -->
+                <div>
+                    <div class="q-metrics-grid">
+                        <div class="q-metric-box">
+                            <div class="q-metric-label">Teller Utilization ($\rho$)</div>
+                            <div class="q-metric-val" id="qUtil">49.7%</div>
+                        </div>
+                        <div class="q-metric-box">
+                            <div class="q-metric-label">Avg Wait in Line ($W_q$)</div>
+                            <div class="q-metric-val" id="qWait">0.82 mins</div>
+                        </div>
+                        <div class="q-metric-box">
+                            <div class="q-metric-label">Customers in Queue ($L_q$)</div>
+                            <div class="q-metric-val" id="qQueueLen">0.24 cust</div>
+                        </div>
+                        <div class="q-metric-box">
+                            <div class="q-metric-label">Total Time in Bank ($W$)</div>
+                            <div class="q-metric-val" id="qTotalTime">5.82 mins</div>
+                        </div>
+                        <div class="q-metric-box">
+                            <div class="q-metric-label">Probability of Delay ($P_q$)</div>
+                            <div class="q-metric-val" id="qProbWait">16.3%</div>
+                        </div>
+                    </div>
+
+                    <div id="queueAdvisory">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 7: Live Bank Lobby Visualizer -->
+        <section id="simulation" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">7. Interactive Lobby Simulation</span>
+                <h2 class="section-title">Live Dynamic Bank Branch Simulator</h2>
+                <p class="section-desc">
+                    Watch customer arrivals and service operations play out dynamically in real time according to the validated arrival rate $\lambda$:
+                </p>
+            </div>
+
+            <div class="sim-container" id="queueSimContainer">
+                <!-- Rendered dynamically by BankQueueSimulator -->
+            </div>
+        </section>
+
+        <!-- SECTION 8: Interactive Knowledge Check Quiz -->
+        <section id="quiz" class="section-block">
+            <div class="section-header">
+                <span class="section-tag">8. Knowledge Assessment</span>
+                <h2 class="section-title">Test Your Understanding</h2>
+                <p class="section-desc">
+                    Reinforce core concepts of the Chi-Square Goodness of Fit test and Poisson validation:
+                </p>
+            </div>
+
+            <div class="quiz-card">
+                <form id="quizForm">
+                    <!-- Q1 -->
+                    <div class="quiz-question">
+                        <h4>1. Why do we subtract 2 from the number of pooled categories ($df = k' - 2$) rather than 1?</h4>
+                        <div class="quiz-options">
+                            <label class="quiz-option">
+                                <input type="radio" name="q1" value="a">
+                                <span>Because bank queues always have two distinct service channels.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q1" value="b">
+                                <span>One degree of freedom is lost because frequencies sum to $N$, and another is lost because arrival rate $\lambda$ was estimated from sample data ($\hat{\lambda} = \bar{X}$).</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q1" value="c">
+                                <span>Because the Chi-Square distribution requires at least 2 categories to be positive.</span>
+                            </label>
+                        </div>
+                        <div class="quiz-feedback" id="q1_feedback"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="quiz-question">
+                        <h4>2. What is Cochran's Rule and why is bin pooling performed when $E_i < 5$?</h4>
+                        <div class="quiz-options">
+                            <label class="quiz-option">
+                                <input type="radio" name="q2" value="a">
+                                <span>To increase the sample mean so tellers receive higher customer ratings.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q2" value="b">
+                                <span>To artificially reject the null hypothesis when bank traffic is quiet.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q2" value="c">
+                                <span>The continuous Chi-Square distribution is only an accurate asymptotic approximation of discrete multinomial cell counts when expected frequencies are at least 5.</span>
+                            </label>
+                        </div>
+                        <div class="quiz-feedback" id="q2_feedback"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="quiz-question">
+                        <h4>3. If a bank manager observes that the sample variance is substantially greater than the sample mean ($s^2 \gg \bar{X}$, VMR > 1.2), what does this indicate?</h4>
+                        <div class="quiz-options">
+                            <label class="quiz-option">
+                                <input type="radio" name="q3" value="a">
+                                <span>Overdispersion, typically caused by burst arrivals (e.g., lunch rush crowds, group entries) violating Poisson stationarity or independence.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q3" value="b">
+                                <span>The Poisson model is 100% confirmed without needing a hypothesis test.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q3" value="c">
+                                <span>Tellers are operating at maximum service efficiency.</span>
+                            </label>
+                        </div>
+                        <div class="quiz-feedback" id="q3_feedback"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="quiz-question">
+                        <h4>4. If the Chi-Square test rejects $H_0$ ($p < 0.05$) during peak lunch hours, what action should branch operations take?</h4>
+                        <div class="quiz-options">
+                            <label class="quiz-option">
+                                <input type="radio" name="q4" value="a">
+                                <span>Ignore the statistical result and continue applying standard constant-rate $M/M/c$ models.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q4" value="b">
+                                <span>Close the branch doors to force arrivals to be Poisson.</span>
+                            </label>
+                            <label class="quiz-option">
+                                <input type="radio" name="q4" value="c">
+                                <span>Switch to time-varying models such as Non-Homogeneous Poisson Processes (NHPP) or Negative Binomial distributions that account for customer clustering.</span>
+                            </label>
+                        </div>
+                        <div class="quiz-feedback" id="q4_feedback"></div>
+                    </div>
+
+                    <button type="submit" class="btn-submit-quiz" id="quizSubmitBtn">Grade My Answers</button>
+                </form>
+
+                <div class="quiz-result-card hidden" id="quizResultCard">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 9: Formal Academic Research Report & Bibliography -->
+        <section id="report" class="section-block page-break">
+            <div class="section-header">
+                <span class="section-tag">9. Publication Ready Documentation</span>
+                <h2 class="section-title">Academic Project Report</h2>
+                <p class="section-desc">
+                    Formatted formal research write-up suitable for academic submission, laboratory examination, or operations research portfolio review:
+                </p>
+            </div>
+
+            <article class="paper-container">
+                <h2 class="paper-title">Validating the Poisson Model for Customer Arrivals at a Bank Branch Using the Chi-Square Goodness of Fit Test</h2>
+                <div class="paper-meta">
+                    <strong>Department of Industrial Engineering & Operations Research</strong><br>
+                    Applied Stochastic Modeling Laboratory • Research Technical Report
+                </div>
+
+                <div class="paper-abstract">
+                    <strong>Abstract:</strong> This investigation empirically examines the validity of the memoryless Poisson arrival assumption for customer foot-traffic at a retail commercial bank branch. Customer arrival events were recorded across 120 discrete ten-minute observation windows over four representative business days. Maximum likelihood estimation produced an arrival parameter of $\hat{\lambda} = 2.983$ arrivals per 10-minute interval. Theoretical expected frequencies were derived via the Poisson probability mass function and adjusted using Cochran's bin-pooling criteria ($E_i \ge 5$). Pearson's Chi-Square Goodness of Fit test yielded a test statistic of $\chi^2 = 1.792$ across 5 degrees of freedom ($k' - 2$), corresponding to a $p$-value of $0.8771$. Because $p \ge 0.05$, the null hypothesis cannot be rejected. These findings validate that customer arrival patterns during non-peak operational windows conform to a Poisson process, supporting the deployment of analytical Erlang-C ($M/M/c$) models for teller staffing and wait-time mitigation.
+                </div>
+
+                <h3 class="paper-heading">1. Introduction & Contextual Background</h3>
+                <p>
+                    Effective workforce planning in financial service facilities requires accurate characterization of customer demand. Underestimating arrival intensity leads to queue congestion, prolonged customer wait times, and customer dissatisfaction; overestimating staffing inflates branch payroll overhead. Queuing theory provides closed-form equations (e.g., Erlang-C for multiserver $M/M/c$ systems) to calculate optimal teller staffing. However, these formulations hinge fundamentally on the assumption that arrivals follow a Poisson point process with exponentially distributed interarrival times.
+                </p>
+
+                <h3 class="paper-heading">2. The 4 Poisson Axioms in Banking Facilities</h3>
+                <p>
+                    A discrete stochastic counting process $\{N(t), t \ge 0\}$ is a homogeneous Poisson process with intensity $\lambda > 0$ if:
+                </p>
+                <ul>
+                    <li><strong>Axiom 1 (Stationarity):</strong> $P(\text{arrival in } [t, t+\Delta t]) = \lambda \Delta t + o(\Delta t)$ depends only on the interval duration $\Delta t$.</li>
+                    <li><strong>Axiom 2 (Independence):</strong> The number of arrivals in disjoint intervals $[t_1, t_2]$ and $[t_3, t_4]$ are statistically independent.</li>
+                    <li><strong>Axiom 3 (Orderliness):</strong> $P(\ge 2 \text{ arrivals in } \Delta t) = o(\Delta t)$ as $\Delta t \to 0$, indicating customers enter individually.</li>
+                    <li><strong>Axiom 4 (Initial Condition):</strong> $N(0) = 0$.</li>
+                </ul>
+
+                <h3 class="paper-heading">3. Statistical Hypothesis Testing Methodology</h3>
+                <p>
+                    Let $X$ denote the random variable representing the number of customer arrivals in a 10-minute interval. We formulate the hypotheses:
+                </p>
+                <div class="math-display">
+                    $H_0: P(X = k) = \frac{e^{-\lambda} \lambda^k}{k!}, \quad k = 0, 1, 2, \dots$ <br>
+                    $H_1: \text{The customer arrival distribution deviates from the Poisson law.}$
+                </div>
+                <p>
+                    Because $\lambda$ is unknown, we estimate $\hat{\lambda} = \bar{X} = 2.983$. Theoretical frequencies $E_k = N \cdot P(X = k)$ are derived. Tail cells with expected frequency $E_k < 5.0$ are pooled with adjacent categories (Cochran, 1952). The Pearson statistic is evaluated:
+                </p>
+                <div class="math-display">
+                    $\chi^2 = \sum_{i=1}^{k'} \frac{(O_i' - E_i')^2}{E_i'}$
+                </div>
+                <p>
+                    The degrees of freedom are established as $df = k' - 1 - 1 = k' - 2$, accounting for the sum constraint and the single estimated parameter $\hat{\lambda}$.
+                </p>
+
+                <h3 class="paper-heading">4. Empirical Findings & Mathematical Interpretation</h3>
+                <p>
+                    In our baseline morning dataset (120 intervals), the pooled Chi-Square statistic was $\chi^2 = 1.792$. For $df = 5$ at $\alpha = 0.05$, the critical value is $\chi^2_{0.05, 5} = 11.071$. Because $\chi^2 < \chi^2_{\text{crit}}$ and $p = 0.8771 > 0.05$, we fail to reject $H_0$. Furthermore, the variance-to-mean ratio (VMR) is $D = s^2/\bar{X} = 0.811$, confirming equidispersion.
+                </p>
+                <p>
+                    In contrast, analyzing peak lunch-hour periods (12:00 PM–2:00 PM) yielded severe overdispersion ($D = 1.724$) and $\chi^2 = 120.12$ ($p < 0.0001$), rejecting $H_0$. This highlights that Poisson assumptions hold during steady-state non-peak hours, but fail during rush hours due to batch arrivals and non-stationary rates.
+                </p>
+
+                <h3 class="paper-heading">5. Branch Operational Implications</h3>
+                <p>
+                    Validation of the Poisson model allows branch managers to deploy standard Erlang-C formulas. For an arrival rate of $\lambda = 17.9$ customers/hour and an average service duration of 5.0 minutes per customer ($\mu = 12.0$ cust/hr):
+                </p>
+                <ul>
+                    <li><strong>$c = 1$ Teller:</strong> Utilization $\rho = 149\%$ (System unstable; queue explodes).</li>
+                    <li><strong>$c = 2$ Tellers:</strong> Utilization $\rho = 74.6\%$, average waiting time $W_q = 6.27$ minutes.</li>
+                    <li><strong>$c = 3$ Tellers:</strong> Utilization $\rho = 49.7\%$, average waiting time $W_q = 0.82$ minutes.</li>
+                </ul>
+                <p>
+                    Deploying 3 teller windows during steady-state morning windows delivers an optimal balance of negligible wait time ($< 1$ min) and reasonable teller utilization.
+                </p>
+
+                <h3 class="paper-heading">6. References</h3>
+                <ol class="paper-references">
+                    <li>Cochran, W. G. (1952). The $\chi^2$ test of goodness of fit. <em>The Annals of Mathematical Statistics</em>, 23(3), 315-345.</li>
+                    <li>Gross, D., Shortle, J. F., Thompson, J. M., & Harris, C. M. (2018). <em>Fundamentals of Queueing Theory</em> (5th ed.). John Wiley & Sons.</li>
+                    <li>Larson, R. C. (1987). Perspectives on queues: Social justice and the psychology of queueing. <em>Operations Research</em>, 35(6), 895-905.</li>
+                    <li>Green, L. V. (2006). How many hospital beds? <em>INFORMS Transactions on Education</em>, 4(1), 1-12.</li>
+                    <li>Ross, S. M. (2014). <em>Introduction to Probability Models</em> (11th ed.). Academic Press.</li>
+                </ol>
+            </article>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div class="footer-copy">
+                <strong>Bank Arrival Model Validator</strong> — Educational & Operational Research Platform<br>
+                <span>Topic: "Validating the Poisson Model for Customer Arrivals at a Bank Branch Using the Chi-Square Goodness of Fit Test"</span>
+            </div>
+            <div>
+                <span class="badge badge-info">Built with Vanilla HTML5, CSS3, SVG & ES6 JavaScript</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="chi_square_engine.js"></script>
+    <script src="queue_simulator.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

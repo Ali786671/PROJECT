@@ -1,0 +1,56 @@
+[
+  {
+    "Model": "Random Forest",
+    "Test Accuracy": 94.6,
+    "CV Accuracy": "94.08% \u00b1 0.72%",
+    "Precision": 94.7,
+    "Recall": 94.6,
+    "F1-Score": 94.56,
+    "Train Time (s)": 0.279
+  },
+  {
+    "Model": "Decision Tree",
+    "Test Accuracy": 83.4,
+    "CV Accuracy": "84.08% \u00b1 1.47%",
+    "Precision": 83.36,
+    "Recall": 83.4,
+    "F1-Score": 82.47,
+    "Train Time (s)": 0.045
+  },
+  {
+    "Model": "Gaussian Naive Bayes",
+    "Test Accuracy": 95.6,
+    "CV Accuracy": "95.54% \u00b1 0.9%",
+    "Precision": 95.71,
+    "Recall": 95.6,
+    "F1-Score": 95.6,
+    "Train Time (s)": 0.01
+  },
+  {
+    "Model": "K-Nearest Neighbors",
+    "Test Accuracy": 92.5,
+    "CV Accuracy": "92.58% \u00b1 1.05%",
+    "Precision": 92.69,
+    "Recall": 92.5,
+    "F1-Score": 92.47,
+    "Train Time (s)": 0.012
+  },
+  {
+    "Model": "Support Vector Machine (SVC)",
+    "Test Accuracy": 94.3,
+    "CV Accuracy": "94.38% \u00b1 0.59%",
+    "Precision": 94.56,
+    "Recall": 94.3,
+    "F1-Score": 94.25,
+    "Train Time (s)": 0.8
+  },
+  {
+    "Model": "Logistic Regression",
+    "Test Accuracy": 92.1,
+    "CV Accuracy": "92.56% \u00b1 0.89%",
+    "Precision": 92.14,
+    "Recall": 92.1,
+    "F1-Score": 91.99,
+    "Train Time (s)": 0.419
+  }
+]
